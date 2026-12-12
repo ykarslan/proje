@@ -1,0 +1,7 @@
+respondent_id,submitted_at,city,age_group,favorite_language,satisfaction_score,used_tools,feedback
+R001,2026-10-01T09:15:00Z,İstanbul,25-34,Python,5,"FastAPI;PostgreSQL;Docker",Analiz hızı çok iyi.
+R002,2026-10-01T10:22:00Z,Ankara,18-24,TypeScript,4,"Next.js;Supabase",Arayüz sade ve anlaşılır.
+R003,2026-10-02T14:05:00Z,İzmir,25-34,Python,5,"FastAPI;Supabase;Docker",Çoklu seçim desteği faydalı.
+R004,2026-10-02T16:40:00Z,İstanbul,35-44,Go,3,"Docker",Daha fazla grafik türü eklenebilir.
+R005,2026-10-03T11:10:00Z,Bursa,25-34,Python,4,"FastAPI;Next.js",Excel dışa aktarma bekliyoruz.
+R006,2026-10-04T08:50:00Z,Ankara,45+,SQL,4,"PostgreSQL",

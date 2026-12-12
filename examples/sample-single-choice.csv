@@ -1,0 +1,9 @@
+katilimci_id,tarih,sehir,tercih_edilen_dil,memnuniyet
+101,2026-11-01,İstanbul,Python,5
+102,2026-11-01,Ankara,Python,4
+103,2026-11-02,İzmir,JavaScript,4
+104,2026-11-02,İstanbul,Python,5
+105,2026-11-03,Bursa,Java,3
+106,2026-11-03,Ankara,,4
+107,2026-11-04,İstanbul,JavaScript,5
+108,2026-11-04,Antalya,C#,3

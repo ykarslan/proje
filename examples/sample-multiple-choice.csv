@@ -1,0 +1,6 @@
+katilimci_id,tarih,kullanilan_araclar,beklenen_ozellikler
+P1,2026-11-10,"Excel, PowerBI","PDF Rapor, AI Özet"
+P2,2026-11-10,"Excel, Google Sheets","AI Özet"
+P3,2026-11-11,"Python, Excel","PDF Rapor, Excel Çıktısı, Filtreleme"
+P4,2026-11-11,"Google Sheets","Filtreleme"
+P5,2026-11-12,"Python, Supabase, Excel","AI Özet, Filtreleme"

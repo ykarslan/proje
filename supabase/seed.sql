@@ -1,0 +1,3 @@
+-- Seed data placeholder.
+-- Note: Projects require a valid auth.users(id). Create a user via Supabase Auth first,
+-- or insert sample rows using your local user UUID during development.

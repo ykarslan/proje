@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -9,6 +10,21 @@ ROOT_DIR = Path(__file__).resolve().parent
 SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+
+# Bridge Streamlit Cloud Secrets (st.secrets) into os.environ before loading Settings
+try:
+    for _secret_key in (
+        "SUPABASE_URL",
+        "SUPABASE_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_STORAGE_BUCKET",
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+    ):
+        if _secret_key in st.secrets and not os.environ.get(_secret_key):
+            os.environ[_secret_key] = str(st.secrets[_secret_key])
+except Exception:
+    pass
 
 from survey_analytics.core.config import settings
 from survey_analytics.core.schemas import ColumnMappingItem, QuestionType

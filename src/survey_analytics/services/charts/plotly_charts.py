@@ -111,11 +111,16 @@ def build_histogram_chart(question: QuestionAnalysisResult) -> go.Figure:
 
 def build_crosstab_heatmap(crosstab_df: pd.DataFrame, row_label: str, col_label: str) -> go.Figure:
     """Create an interactive heatmap from a cross-tabulation DataFrame."""
+    if crosstab_df.empty:
+        fig = go.Figure()
+        fig.update_layout(title="Çapraz dağılım için veri yok")
+        return fig
+
     fig = px.imshow(
         crosstab_df,
         text_auto=True,
         aspect="auto",
-        color_continuous_scale="Indigo",
+        color_continuous_scale="Blues",
         labels=dict(x=col_label, y=row_label, color="Kişi"),
         title=f"{row_label} × {col_label} Çapraz Dağılımı",
     )

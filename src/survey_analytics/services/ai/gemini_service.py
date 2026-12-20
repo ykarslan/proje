@@ -1,4 +1,5 @@
 import json
+import os
 from typing import Any
 
 from google import genai
@@ -60,11 +61,11 @@ def ask_gemini_about_survey(
     model_name: str | None = None,
 ) -> dict[str, str]:
     """Call Gemini on deterministic survey aggregates without giving direct DB access."""
-    resolved_key = (api_key or settings.gemini_api_key).strip()
+    resolved_key = (api_key or os.getenv("GEMINI_API_KEY") or settings.gemini_api_key).strip()
     if not resolved_key:
         raise RuntimeError("GEMINI_API_KEY tanımlı değil. Lütfen .env veya yan menüden anahtarınızı girin.")
 
-    resolved_model = (model_name or settings.gemini_model).strip() or "gemini-2.5-flash"
+    resolved_model = (model_name or os.getenv("GEMINI_MODEL") or settings.gemini_model).strip() or "gemini-2.5-flash"
     safe_payload = _build_safe_ai_payload(summary)
 
     if mode == "themes":

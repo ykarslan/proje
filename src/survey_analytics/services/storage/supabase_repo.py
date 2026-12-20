@@ -1,3 +1,4 @@
+import os
 import uuid
 from typing import Any
 
@@ -12,12 +13,19 @@ class SupabaseRepository:
     """Handles persistence of projects, normalized survey datasets, and AI reports in Supabase."""
 
     def __init__(self, url: str | None = None, key: str | None = None, bucket: str | None = None) -> None:
-        resolved_url = (url or settings.supabase_url).strip()
-        resolved_key = (key or settings.resolved_supabase_key).strip()
+        resolved_url = (url or os.getenv("SUPABASE_URL") or settings.supabase_url).strip()
+        resolved_key = (
+            key
+            or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+            or os.getenv("SUPABASE_KEY")
+            or settings.resolved_supabase_key
+        ).strip()
         if not resolved_url or not resolved_key:
             raise RuntimeError("SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY (veya SUPABASE_KEY) tanımlı değil.")
         self.client: Client = create_client(resolved_url, resolved_key)
-        self.bucket = (bucket or settings.supabase_storage_bucket).strip() or "survey-files"
+        self.bucket = (
+            bucket or os.getenv("SUPABASE_STORAGE_BUCKET") or settings.supabase_storage_bucket
+        ).strip() or "survey-files"
 
     def list_projects(self) -> list[dict[str, Any]]:
         resp = self.client.table("projects").select("*").order("created_at", desc=True).execute()

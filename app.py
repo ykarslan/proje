@@ -624,15 +624,19 @@ with tab_supabase:
     st.subheader("🗄️ Supabase Proje & Veri Seti Yönetimi")
     try:
         repo = SupabaseRepository(url=runtime_sb_url, key=runtime_sb_key)
+        projects = repo.list_projects()
+        saved_datasets = repo.list_datasets()
         sb_ready = True
     except Exception as exc:
         sb_ready = False
-        st.info(
-            "Supabase bağlantısı henüz yapılandırılmadı. `.env` dosyasına veya sol menüye "
-            "`SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` bilgilerini girdiğinizde projelerinizi "
-            "PostgreSQL + Storage üzerine kaydedip geri yükleyebilirsiniz."
+        projects = []
+        saved_datasets = []
+        st.warning(
+            "Supabase bağlantısı kurulamadı veya yetki hatası alındı. "
+            "Streamlit Cloud Secrets / `.env` içindeki `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` "
+            "değerlerini kontrol edin."
         )
-        st.caption(f"Durum: {exc}")
+        st.caption(f"Hata detayı: {exc}")
 
     if sb_ready:
         p_col1, p_col2 = st.columns(2)
@@ -641,10 +645,13 @@ with tab_supabase:
             new_proj_name = st.text_input("Proje Adı", placeholder="Örn: 2026 Müşteri Memnuniyeti")
             new_proj_desc = st.text_input("Açıklama (Opsiyonel)")
             if st.button("Proje Oluştur") and new_proj_name.strip():
-                created = repo.create_project(new_proj_name, new_proj_desc)
-                st.success(f"Proje oluşturuldu: {created['name']}")
+                try:
+                    created = repo.create_project(new_proj_name, new_proj_desc)
+                    st.success(f"Proje oluşturuldu: {created['name']}")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Proje oluşturulamadı: {exc}")
 
-        projects = repo.list_projects()
         with p_col2:
             st.markdown("**Aktif Veri Setini Supabase'e Kaydet**")
             if not projects:
@@ -659,32 +666,34 @@ with tab_supabase:
                 )
                 if st.button("Normalize Ederek Supabase'e Kaydet", type="primary"):
                     with st.spinner("Storage + PostgreSQL tablolarına yazılıyor..."):
-                        summary = analyze_dataset(
-                            raw_df,
-                            st.session_state.mappings,
-                            dataset_name=st.session_state.dataset_name or "Anket",
-                        )
-                        ds_id = repo.save_survey_dataset(
-                            project_id=chosen_proj["id"],
-                            dataset_name=st.session_state.dataset_name or "Anket",
-                            source_filename=st.session_state.source_filename or "anket.csv",
-                            file_type=st.session_state.file_type,
-                            raw_bytes=st.session_state.raw_bytes,
-                            df=raw_df,
-                            mappings=st.session_state.mappings,
-                            summary=summary,
-                        )
-                        if st.session_state.ai_summary:
-                            repo.save_ai_report(
-                                ds_id,
-                                model=runtime_gemini_model or settings.gemini_model,
-                                report_text=st.session_state.ai_summary,
+                        try:
+                            summary = analyze_dataset(
+                                raw_df,
+                                st.session_state.mappings,
+                                dataset_name=st.session_state.dataset_name or "Anket",
                             )
-                        st.success(f"Veri seti Supabase'e kaydedildi! (ID: {ds_id})")
+                            ds_id = repo.save_survey_dataset(
+                                project_id=chosen_proj["id"],
+                                dataset_name=st.session_state.dataset_name or "Anket",
+                                source_filename=st.session_state.source_filename or "anket.csv",
+                                file_type=st.session_state.file_type,
+                                raw_bytes=st.session_state.raw_bytes,
+                                df=raw_df,
+                                mappings=st.session_state.mappings,
+                                summary=summary,
+                            )
+                            if st.session_state.ai_summary:
+                                repo.save_ai_report(
+                                    ds_id,
+                                    model=runtime_gemini_model or settings.gemini_model,
+                                    report_text=st.session_state.ai_summary,
+                                )
+                            st.success(f"Veri seti Supabase'e kaydedildi! (ID: {ds_id})")
+                        except Exception as exc:
+                            st.error(f"Veri seti kaydedilemedi: {exc}")
 
         st.divider()
         st.markdown("**Kayıtlı Veri Setlerini Yükle**")
-        saved_datasets = repo.list_datasets()
         if not saved_datasets:
             st.caption("Henüz Supabase'de kayıtlı veri seti yok.")
         else:
@@ -695,13 +704,16 @@ with tab_supabase:
             )
             if st.button("Seçili Veri Setini Dashboard'a Yükle"):
                 with st.spinner("Supabase'den veri çekiliyor..."):
-                    loaded_df, loaded_mappings, loaded_name = repo.load_dataset_dataframe(ds_choice["id"])
-                    _load_dataframe_into_session(
-                        df=loaded_df,
-                        dataset_name=loaded_name,
-                        source_filename=ds_choice["source_filename"],
-                        file_type=ds_choice["file_type"],
-                        raw_bytes=dataframe_to_csv_bytes(loaded_df),
-                        mappings=loaded_mappings,
-                    )
-                    st.success(f"'{loaded_name}' başarıyla yüklendi!")
+                    try:
+                        loaded_df, loaded_mappings, loaded_name = repo.load_dataset_dataframe(ds_choice["id"])
+                        _load_dataframe_into_session(
+                            df=loaded_df,
+                            dataset_name=loaded_name,
+                            source_filename=ds_choice["source_filename"],
+                            file_type=ds_choice["file_type"],
+                            raw_bytes=dataframe_to_csv_bytes(loaded_df),
+                            mappings=loaded_mappings,
+                        )
+                        st.success(f"'{loaded_name}' başarıyla yüklendi!")
+                    except Exception as exc:
+                        st.error(f"Veri seti yüklenemedi: {exc}")

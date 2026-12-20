@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     supabase_storage_bucket: str = "survey-files"
 
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     max_upload_size_mb: int = 20
     api_host: str = "0.0.0.0"

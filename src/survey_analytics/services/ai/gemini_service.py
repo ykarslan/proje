@@ -65,7 +65,9 @@ def ask_gemini_about_survey(
     if not resolved_key:
         raise RuntimeError("GEMINI_API_KEY tanımlı değil. Lütfen .env veya yan menüden anahtarınızı girin.")
 
-    resolved_model = (model_name or os.getenv("GEMINI_MODEL") or settings.gemini_model).strip() or "gemini-2.5-flash"
+    resolved_model = (
+        model_name or os.getenv("GEMINI_MODEL") or settings.gemini_model
+    ).strip() or "gemini-3.5-flash-lite"
     safe_payload = _build_safe_ai_payload(summary)
 
     if mode == "themes":

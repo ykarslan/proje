@@ -130,7 +130,7 @@ with st.sidebar:
         )
         runtime_gemini_model = st.text_input(
             "Gemini Model",
-            value=settings.gemini_model,
+            value=os.getenv("GEMINI_MODEL") or settings.gemini_model,
         )
         runtime_sb_url = st.text_input("Supabase URL", value="")
         runtime_sb_key = st.text_input("Supabase Key (Secret / Publishable)", value="", type="password")

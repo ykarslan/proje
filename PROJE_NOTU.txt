@@ -1,0 +1,6 @@
+PROJE BİLGİLERİ
+========================================
+Ad Soyad         : Yusuf Kağan Arslan
+Numara           : 20253004018
+Canlı Site Linki : https://yusufanketanalys.streamlit.app
+GitHub Linki     : https://github.com/ykarslan/proje

@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Anket analiz özetlerini CSV ve çok sayfalı Excel (.xlsx) raporlarına dönüştürerek dışa aktarır.
+"""
+
 import io
 
 import pandas as pd
@@ -6,7 +12,7 @@ from survey_analytics.core.schemas import DatasetAnalysisSummary
 
 
 def summary_to_flat_table(summary: DatasetAnalysisSummary) -> pd.DataFrame:
-    """Flatten option statistics across all questions into a single ranked table."""
+    """Tüm sorulardaki seçenek istatistiklerini tek bir düz sıralı DataFrame tablosuna dönüştürür."""
     rows: list[dict[str, object]] = []
     for q in summary.questions:
         for opt in q.options:
@@ -27,15 +33,17 @@ def summary_to_flat_table(summary: DatasetAnalysisSummary) -> pd.DataFrame:
 
 
 def export_results_csv_bytes(summary: DatasetAnalysisSummary) -> bytes:
+    """Birleşik sıralı sonuç tablosunu UTF-8 BOM destekli CSV bayt dizisine çevirir."""
     df = summary_to_flat_table(summary)
     return df.to_csv(index=False).encode("utf-8-sig")
 
 
 def export_excel_report_bytes(summary: DatasetAnalysisSummary, raw_df: pd.DataFrame) -> bytes:
-    """Create a multi-sheet Excel workbook with KPIs, Ranked Summary, Numeric Stats, and Raw Data."""
+    """Genel özet, sıralı sonuç tablosu, sayısal istatistikler ve ham veriyi içeren çok sayfalı Excel raporu üretir."""
     buffer = io.BytesIO()
     summary_df = summary_to_flat_table(summary)
 
+    # Sayısal veya Likert soruları için özet istatistik satırlarını topla
     numeric_rows = []
     for q in summary.questions:
         if q.numeric_summary:
@@ -56,6 +64,7 @@ def export_excel_report_bytes(summary: DatasetAnalysisSummary, raw_df: pd.DataFr
             )
     numeric_df = pd.DataFrame(numeric_rows)
 
+    # Üst düzey KPI bilgilerini ilk sayfa için hazırla
     kpi_df = pd.DataFrame(
         [
             {"Metrik": "Veri Seti", "Değer": summary.dataset_name},
@@ -65,6 +74,7 @@ def export_excel_report_bytes(summary: DatasetAnalysisSummary, raw_df: pd.DataFr
         ]
     )
 
+    # Tüm sayfaları openpyxl motoru ile bellek içi Excel dosyasına yaz
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         kpi_df.to_excel(writer, index=False, sheet_name="Genel_Ozet")
         summary_df.to_excel(writer, index=False, sheet_name="Sonuc_Tablosu")

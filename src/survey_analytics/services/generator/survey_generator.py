@@ -1,9 +1,16 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Test ve demo amaçlı gerçekçi Türkçe sentetik anket veri setleri üretir ve CSV/Excel formatına çevirir.
+"""
+
 import io
 import random
 from datetime import datetime, timedelta
 
 import pandas as pd
 
+# Kullanıcının seçebileceği hazır sentetik anket şablonları
 SURVEY_TEMPLATES = {
     "teknoloji_anketi": "Geliştirici & Teknoloji Tercihleri Anketi",
     "musteri_memnuniyeti": "Ürün & Müşteri Memnuniyeti Anketi",
@@ -18,10 +25,11 @@ def generate_synthetic_survey(
     multi_delimiter: str = ",",
     seed: int | None = 42,
 ) -> pd.DataFrame:
-    """Generate a realistic Turkish survey DataFrame with mixed question types."""
+    """Farklı soru tiplerini içeren gerçekçi Türkçe sentetik anket DataFrame'i üretir."""
     rng = random.Random(seed)
     base_date = datetime(2026, 10, 1)
 
+    # Ortak demografik dağılım havuzları ve ağırlıkları
     cities = ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Eskişehir"]
     city_weights = [0.36, 0.22, 0.16, 0.10, 0.09, 0.07]
     age_groups = ["18-24", "25-34", "35-44", "45+"]
@@ -35,6 +43,7 @@ def generate_synthetic_survey(
         city = rng.choices(cities, weights=city_weights, k=1)[0]
         age_group = rng.choices(age_groups, weights=age_weights, k=1)[0]
 
+        # Seçilen şablona göre katılımcı yanıt satırını üret
         if template_key == "musteri_memnuniyeti":
             channel = rng.choices(["Mobil Uygulama", "Web Sitesi", "Mağaza", "Çağrı Merkezi"], weights=[0.42, 0.34, 0.15, 0.09], k=1)[0]
             likert = rng.choices([1, 2, 3, 4, 5], weights=[0.05, 0.08, 0.17, 0.38, 0.32], k=1)[0]
@@ -110,7 +119,7 @@ def generate_synthetic_survey(
                 "acik_uc_yorum": rng.choice(comments),
             }
 
-        # Inject controlled missing values on non-ID/date fields
+        # ID ve tarih dışındaki alanlara kontrollü oranda eksik (boş) değer enjekte et
         for key in list(row.keys()):
             if key in ("katilimci_id", "tarih"):
                 continue
@@ -123,10 +132,12 @@ def generate_synthetic_survey(
 
 
 def dataframe_to_csv_bytes(df: pd.DataFrame) -> bytes:
+    """DataFrame içeriğini Türkçe karakter uyumlu UTF-8 BOM CSV baytlarına dönüştürür."""
     return df.to_csv(index=False).encode("utf-8-sig")
 
 
 def dataframe_to_xlsx_bytes(df: pd.DataFrame, sheet_name: str = "AnketVerisi") -> bytes:
+    """DataFrame içeriğini tek sayfalık Excel (.xlsx) bayt dizisine dönüştürür."""
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         df.to_excel(writer, index=False, sheet_name=sheet_name)

@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Proje, normalize anket verisi, ham dosya ve AI raporlarının Supabase üzerinde saklanmasını ve okunmasını yönetir.
+"""
+
 import os
 import uuid
 from typing import Any
@@ -10,9 +16,10 @@ from survey_analytics.core.schemas import ColumnMappingItem, DatasetAnalysisSumm
 
 
 class SupabaseRepository:
-    """Handles persistence of projects, normalized survey datasets, and AI reports in Supabase."""
+    """Supabase PostgreSQL ve Storage üzerinde proje, veri seti ve AI rapor işlemlerini yürütür."""
 
     def __init__(self, url: str | None = None, key: str | None = None, bucket: str | None = None) -> None:
+        """Verilen parametreler, ortam değişkenleri veya ayar dosyasından Supabase istemcisini başlatır."""
         resolved_url = (url or os.getenv("SUPABASE_URL") or settings.supabase_url).strip()
         resolved_key = (
             key
@@ -28,10 +35,12 @@ class SupabaseRepository:
         ).strip() or "survey-files"
 
     def list_projects(self) -> list[dict[str, Any]]:
+        """Kayıtlı projeleri oluşturulma tarihine göre yeniden eskiye listeler."""
         resp = self.client.table("projects").select("*").order("created_at", desc=True).execute()
         return list(resp.data or [])
 
     def create_project(self, name: str, description: str = "") -> dict[str, Any]:
+        """Verilen ad ve açıklama ile yeni bir proje kaydı oluşturur."""
         resp = (
             self.client.table("projects")
             .insert({"name": name.strip(), "description": description.strip()})
@@ -40,6 +49,7 @@ class SupabaseRepository:
         return resp.data[0]
 
     def list_datasets(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        """Kayıtlı veri setlerini (isteğe bağlı olarak belirli bir projeye göre) listeler."""
         query = self.client.table("datasets").select("*").order("created_at", desc=True)
         if project_id:
             query = query.eq("project_id", project_id)
@@ -57,10 +67,11 @@ class SupabaseRepository:
         mappings: list[ColumnMappingItem],
         summary: DatasetAnalysisSummary,
     ) -> str:
-        """Upload raw file to Storage and persist normalized questions, respondents, and answers."""
+        """Ham dosyayı Storage'a yükler; soru, katılımcı, cevap ve analiz özetini normalize tablolara kaydeder."""
         dataset_id = str(uuid.uuid4())
         storage_path = f"{project_id}/{dataset_id}/{source_filename}"
 
+        # Orijinal dosyayı private Storage bucket'ına yüklemeyi dene
         try:
             self.client.storage.from_(self.bucket).upload(
                 path=storage_path,
@@ -68,13 +79,14 @@ class SupabaseRepository:
                 file_options={"upsert": "true"},
             )
         except Exception:
-            # Keep DB persistence working even if Storage bucket isn't provisioned yet
+            # Storage bucket hazır olmasa bile veritabanı kaydının devam etmesini sağla
             storage_path = f"inline/{storage_path}"
 
         schema_json = {
             "columns": [m.model_dump(mode="json") for m in mappings],
         }
 
+        # Ana veri seti kaydını datasets tablosuna ekle
         self.client.table("datasets").insert(
             {
                 "id": dataset_id,
@@ -90,7 +102,7 @@ class SupabaseRepository:
             }
         ).execute()
 
-        # Insert questions
+        # Soru tanımlarını questions tablosu için hazırla ve ekle
         question_rows: list[dict[str, Any]] = []
         col_to_qid: dict[str, str] = {}
         col_to_mapping: dict[str, ColumnMappingItem] = {}
@@ -114,7 +126,7 @@ class SupabaseRepository:
         if question_rows:
             self.client.table("questions").insert(question_rows).execute()
 
-        # Insert respondents & normalized answers in chunks
+        # Katılımcıları ve normalize edilmiş cevap satırlarını toplu ekleme için hazırla
         respondent_rows: list[dict[str, Any]] = []
         answer_rows: list[dict[str, Any]] = []
 
@@ -148,6 +160,7 @@ class SupabaseRepository:
                     continue
 
                 str_val = str(raw_val).strip()
+                # Çoklu seçim yanıtlarında her seçilen seçeneği ayrı satır olarak ekle
                 if mapping.question_type == QuestionType.MULTIPLE_CHOICE:
                     parts = [p.strip() for p in str_val.split(mapping.multi_delimiter) if p.strip()]
                     for part in dict.fromkeys(parts):
@@ -185,13 +198,14 @@ class SupabaseRepository:
                         }
                     )
 
+        # Büyük veri setlerinde istek sınırına takılmamak için 500'lük parçalar halinde ekle
         chunk_size = 500
         for i in range(0, len(respondent_rows), chunk_size):
             self.client.table("respondents").insert(respondent_rows[i : i + chunk_size]).execute()
         for i in range(0, len(answer_rows), chunk_size):
             self.client.table("answers").insert(answer_rows[i : i + chunk_size]).execute()
 
-        # Save initial analysis run snapshot
+        # İlk analiz özeti anlık görüntüsünü analysis_runs tablosuna kaydet
         self.client.table("analysis_runs").insert(
             {
                 "dataset_id": dataset_id,
@@ -205,7 +219,7 @@ class SupabaseRepository:
         return dataset_id
 
     def load_dataset_dataframe(self, dataset_id: str) -> tuple[pd.DataFrame, list[ColumnMappingItem], str]:
-        """Reconstruct a wide DataFrame and mappings from normalized Supabase tables."""
+        """Normalize Supabase tablolarından geniş (wide) formatlı DataFrame ve kolon eşleştirmelerini yeniden oluşturur."""
         ds_resp = self.client.table("datasets").select("*").eq("id", dataset_id).single().execute()
         ds_row = ds_resp.data
 
@@ -233,6 +247,7 @@ class SupabaseRepository:
             a_resp = self.client.table("answers").select("*").in_("question_id", q_ids).execute()
             answers_data = list(a_resp.data or [])
 
+        # Soru kayıtlarından ColumnMappingItem listesini yeniden kur
         mappings: list[ColumnMappingItem] = []
         qid_to_col: dict[str, str] = {}
         qid_to_delim: dict[str, str] = {}
@@ -251,7 +266,7 @@ class SupabaseRepository:
                 )
             )
 
-        # Group answers by (respondent_id, question_id)
+        # Cevapları (respondent_id, question_id) çiftine göre grupla
         grouped: dict[tuple[str, str], list[str]] = {}
         for ans in answers_data:
             if ans.get("is_missing") or ans.get("value_text") is None:
@@ -259,6 +274,7 @@ class SupabaseRepository:
             key = (ans["respondent_id"], ans["question_id"])
             grouped.setdefault(key, []).append(str(ans["value_text"]))
 
+        # Her katılımcı için tüm soruları tek satırda birleştirerek geniş tabloyu oluştur
         wide_rows: list[dict[str, Any]] = []
         for r in r_rows:
             row_dict: dict[str, Any] = {}
@@ -272,6 +288,7 @@ class SupabaseRepository:
         return df, mappings, ds_row["name"]
 
     def save_ai_report(self, dataset_id: str, model: str, report_text: str, prompt_version: str = "v1") -> None:
+        """Gemini tarafından üretilen analiz raporunu ai_reports tablosuna kaydeder."""
         self.client.table("ai_reports").insert(
             {
                 "dataset_id": dataset_id,

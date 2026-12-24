@@ -1,6 +1,6 @@
-# API Specification (v1)
+# API Şartnamesi (v1)
 
-Base path: `/api/v1`
+Temel yol (Base path): `/api/v1`
 
 | Method | Endpoint | Açıklama |
 | --- | --- | --- |

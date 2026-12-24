@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Anket dosya inceleme ve hızlı analiz uç noktalarını sunan isteğe bağlı FastAPI servisini tanımlar.
+"""
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
 from survey_analytics.core.config import settings
@@ -9,6 +15,7 @@ from survey_analytics.core.schemas import (
 from survey_analytics.services.analysis.engine import analyze_dataset
 from survey_analytics.services.importers.file_reader import inspect_survey_file
 
+# FastAPI uygulama örneğini oluştur
 app = FastAPI(
     title="Survey Analytics Python API",
     version="0.1.0",
@@ -18,6 +25,7 @@ app = FastAPI(
 
 @app.get("/api/v1/health")
 def health_check() -> dict[str, str]:
+    """API servisinin çalışır durumda olduğunu doğrulayan sağlık kontrolü uç noktası."""
     return {"status": "ok", "service": "survey-analytics-python"}
 
 
@@ -27,9 +35,11 @@ async def inspect_file(
     sheet_name: str | None = Form(default=None),
     header_row: int = Form(default=0),
 ) -> InspectResponse:
+    """Yüklenen CSV veya Excel dosyasını inceler, kolon tiplerini ve önizleme satırlarını döndürür."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required.")
     raw_bytes = await file.read()
+    # Dosya boyutunun izin verilen üst sınırı aşıp aşmadığını kontrol et
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
     if len(raw_bytes) > max_bytes:
         raise HTTPException(status_code=413, detail="File too large.")
@@ -45,6 +55,7 @@ async def quick_analyze(
     file: UploadFile = File(...),
     multi_delimiter: str = Form(default=","),
 ) -> DatasetAnalysisSummary:
+    """Dosyayı otomatik algılanan kolon tipleriyle okuyup doğrudan deterministik analiz sonucunu döndürür."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required.")
     raw_bytes = await file.read()
@@ -53,6 +64,7 @@ async def quick_analyze(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    # Otomatik önerilen kolon tiplerinden varsayılan eşleştirme listesini üret
     mappings = [
         ColumnMappingItem(
             column_key=c.column_key,

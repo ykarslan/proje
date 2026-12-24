@@ -1,5 +1,5 @@
--- Grant table and sequence privileges in public schema to service_role
--- (Required if tables were created in a session whose default privileges did not grant service_role)
+-- public şemasındaki tüm tablo ve diziler (sequences) için service_role rolüne tam yetki verir
+-- (Varsayılan yetkileri service_role içermeyen oturumlarda oluşturulan tablolar için gereklidir)
 
 grant usage on schema public to service_role;
 grant all privileges on all tables in schema public to service_role;

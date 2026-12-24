@@ -36,7 +36,7 @@ create policy "mvp_dashboard_layouts_all" on public.dashboard_layouts for all us
 drop policy if exists "mvp_ai_reports_all" on public.ai_reports;
 create policy "mvp_ai_reports_all" on public.ai_reports for all using (true) with check (true);
 
--- Storage bucket policies for survey-files
+-- survey-files Storage bucket için erişim politikası
 drop policy if exists "mvp_storage_survey_files_all" on storage.objects;
 create policy "mvp_storage_survey_files_all"
   on storage.objects for all

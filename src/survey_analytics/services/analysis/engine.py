@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Anket verileri üzerinde deterministik sayım, yüzde, sıralama, filtreleme ve çapraz tablo analizlerini yürütür.
+"""
+
 import re
 from collections import Counter
 from statistics import mean, median, stdev
@@ -14,6 +20,7 @@ from survey_analytics.core.schemas import (
     QuestionType,
 )
 
+# Açık uçlu yanıt kelime sıklığı hesabında hariç tutulan yaygın Türkçe bağlaç ve edatlar
 TURKISH_STOPWORDS = {
     "ve", "ile", "bir", "bu", "da", "de", "için", "çok", "daha", "en", "ama",
     "fakat", "gibi", "olan", "olarak", "mi", "mı", "mu", "mü", "ben", "biz",
@@ -22,7 +29,7 @@ TURKISH_STOPWORDS = {
 
 
 def _rank_counts(sorted_items: list[tuple[str, int]]) -> list[tuple[str, int, int]]:
-    """Assign competition rank (1, 1, 3) for tied counts."""
+    """Eşit oy alan seçeneklere aynı sırayı veren yarışma sıralaması (1, 1, 3) atar."""
     ranked: list[tuple[str, int, int]] = []
     prev_count: int | None = None
     current_rank = 0
@@ -39,6 +46,7 @@ def _build_option_stats(
     valid_respondents: int,
     total_respondents: int,
 ) -> list[OptionStat]:
+    """Sıralanmış seçenek sayımlarından geçerli/toplam yüzdeli OptionStat listesi oluşturur."""
     options: list[OptionStat] = []
     for label, count, rank in _rank_counts(sorted_items):
         pct_valid = (count / valid_respondents * 100.0) if valid_respondents > 0 else 0.0
@@ -61,9 +69,10 @@ def analyze_single_choice(
     values: Iterable[object],
     question_type: QuestionType = QuestionType.SINGLE_CHOICE,
 ) -> QuestionAnalysisResult:
-    """Compute counts, percentages, and competition rank for single-choice or demographic answers."""
+    """Tek seçimli veya demografik sorular için oy sayısı, yüzde ve sıralama istatistiklerini hesaplar."""
     raw_list = list(values)
     total_respondents = len(raw_list)
+    # Boş ve NaN değerleri ayıklayarak geçerli yanıtları temizle
     cleaned = [
         str(v).strip()
         for v in raw_list
@@ -73,6 +82,7 @@ def analyze_single_choice(
     missing_count = total_respondents - valid_respondents
 
     counts = Counter(cleaned)
+    # Önce oy sayısına göre azalan, eşitlikte alfabetik sırala
     sorted_items = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
     options = _build_option_stats(sorted_items, valid_respondents, total_respondents)
 
@@ -94,12 +104,13 @@ def analyze_multiple_choice(
     values: Iterable[object],
     delimiter: str = ",",
 ) -> QuestionAnalysisResult:
-    """Compute participant-based counts and percentages for multi-choice answers."""
+    """Çoklu seçimli sorular için katılımcı bazlı oy sayıları ve yüzdeleri hesaplar."""
     raw_list = list(values)
     total_respondents = len(raw_list)
     valid_respondents = 0
     option_counter: Counter[str] = Counter()
 
+    # Her katılımcının seçimlerini ayıraca göre böl ve aynı katılımcıdaki tekrarları tekilleştir
     for raw in raw_list:
         if raw is None or pd.isna(raw) or str(raw).strip() == "":
             continue
@@ -132,11 +143,12 @@ def analyze_numeric(
     values: Iterable[object],
     question_type: QuestionType = QuestionType.NUMERIC,
 ) -> QuestionAnalysisResult:
-    """Compute descriptive stats for numeric or Likert questions."""
+    """Sayısal veya Likert tipi sorular için tanımlayıcı istatistikleri (ortalama, medyan, çeyrekler, Top-2) hesaplar."""
     raw_list = list(values)
     total_respondents = len(raw_list)
     numbers: list[float] = []
 
+    # Türkçe ondalık virgülünü noktaya çevirerek sayısal değerleri ayrıştır
     for val in raw_list:
         if val is None or pd.isna(val) or str(val).strip() == "":
             continue
@@ -148,6 +160,7 @@ def analyze_numeric(
     valid_respondents = len(numbers)
     missing_count = total_respondents - valid_respondents
 
+    # 1. ve 3. çeyrek (Q1 / Q3) değerlerini hesapla
     q1 = float(pd.Series(numbers).quantile(0.25)) if numbers else None
     q3 = float(pd.Series(numbers).quantile(0.75)) if numbers else None
 
@@ -155,6 +168,7 @@ def analyze_numeric(
     bottom2_pct: float | None = None
     options: list[OptionStat] = []
 
+    # Likert ölçeğinde Top-2 / Bottom-2 oranlarını ve puan dağılımını çıkar
     if question_type == QuestionType.LIKERT and numbers:
         max_scale = 5 if max(numbers) <= 5 else max(numbers)
         top2_pct = sum(1 for n in numbers if n >= max_scale - 1) / valid_respondents * 100.0
@@ -207,7 +221,7 @@ def analyze_open_text(
     values: Iterable[object],
     top_words: int = 12,
 ) -> QuestionAnalysisResult:
-    """Compute response rate, sample quotes, and keyword frequency for open text."""
+    """Açık uçlu yanıtlar için doluluk oranı, örnek alıntılar ve kelime sıklığı analizini üretir."""
     raw_list = list(values)
     total_respondents = len(raw_list)
     texts = [
@@ -218,6 +232,7 @@ def analyze_open_text(
     valid_respondents = len(texts)
     missing_count = total_respondents - valid_respondents
 
+    # Türkçe karakter destekli kelimeleri ayırıp stopword ve kısa kelimeleri filtrele
     word_counter: Counter[str] = Counter()
     for text in texts:
         tokens = re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9]+", text.lower())
@@ -246,13 +261,14 @@ def analyze_date(
     question_text: str,
     values: Iterable[object],
 ) -> QuestionAnalysisResult:
-    """Compute daily submission counts for date columns."""
+    """Tarih kolonları için günlük yanıt sayılarını ve zaman dağılımını hesaplar."""
     raw_list = list(values)
     total_respondents = len(raw_list)
     parsed_dates = pd.to_datetime(pd.Series(raw_list), errors="coerce").dropna()
     valid_respondents = int(len(parsed_dates))
     missing_count = total_respondents - valid_respondents
 
+    # Geçerli tarihleri YYYY-AA-GG formatında gruplayarak kronolojik sırala
     day_strings = parsed_dates.dt.strftime("%Y-%m-%d").tolist()
     counts = Counter(day_strings)
     sorted_days = sorted(counts.items(), key=lambda x: x[0])
@@ -287,9 +303,10 @@ def apply_dataframe_filters(
     date_column: str | None = None,
     date_range: tuple[str, str] | None = None,
 ) -> pd.DataFrame:
-    """Filter survey rows by categorical values (AND/OR) and optional date range."""
+    """Anket satırlarını kategorik filtrelere (AND/OR) ve isteğe bağlı tarih aralığına göre süzer."""
     filtered = df.copy()
 
+    # Seçili her kategorik kolon için mantıksal filtre maskesi oluştur
     active_masks: list[pd.Series] = []
     for col_name, selected_values in categorical_filters.items():
         if not selected_values or col_name not in filtered.columns:
@@ -297,12 +314,14 @@ def apply_dataframe_filters(
         series_str = filtered[col_name].fillna("").astype(str).str.strip()
         active_masks.append(series_str.isin(selected_values))
 
+    # Birden fazla filtreyi AND veya OR kuralıyla birleştir
     if active_masks:
         combined_mask = active_masks[0]
         for mask in active_masks[1:]:
             combined_mask = (combined_mask & mask) if combine_mode == "AND" else (combined_mask | mask)
         filtered = filtered[combined_mask]
 
+    # Tarih aralığı verilmişse satırları başlangıç ve bitiş tarihleri arasında sınırla
     if date_column and date_range and date_column in filtered.columns:
         start_dt = pd.to_datetime(date_range[0], errors="coerce")
         end_dt = pd.to_datetime(date_range[1], errors="coerce")
@@ -314,7 +333,7 @@ def apply_dataframe_filters(
 
 
 def build_crosstab(df: pd.DataFrame, row_col: str, col_col: str) -> pd.DataFrame:
-    """Build a deterministic cross-tabulation count table between two columns."""
+    """İki kolon arasında deterministik çapraz sayım tablosu (crosstab) oluşturur."""
     if row_col not in df.columns or col_col not in df.columns or df.empty:
         return pd.DataFrame()
     left = df[row_col].fillna("(Boş)").astype(str).str.strip().replace("", "(Boş)")
@@ -327,7 +346,7 @@ def analyze_dataset(
     mappings: list[ColumnMappingItem],
     dataset_name: str = "Anket Veri Seti",
 ) -> DatasetAnalysisSummary:
-    """Run deterministic analysis across all mapped survey columns."""
+    """Eşleştirilmiş tüm anket kolonları için soru tipine uygun deterministik analizleri çalıştırır."""
     questions: list[QuestionAnalysisResult] = []
     warnings: list[str] = []
 
@@ -337,6 +356,7 @@ def analyze_dataset(
     total_cells = 0
     valid_cells = 0
 
+    # Kolonları tanımlı pozisyon sırasına göre işleyip ilgili analiz fonksiyonuna yönlendir
     for item in sorted(mappings, key=lambda m: m.position):
         if item.question_type == QuestionType.IGNORED:
             continue
@@ -363,6 +383,7 @@ def analyze_dataset(
         else:
             continue
 
+        # Tamamen boş veya %30 üzerinde eksik yanıt içeren sorular için kalite uyarısı üret
         if q_res.total_respondents > 0 and q_res.valid_respondents == 0:
             warnings.append(f"'{q_res.question_text}' sorusunda geçerli yanıt bulunamadı.")
         elif q_res.total_respondents > 0 and (q_res.missing_count / q_res.total_respondents) > 0.3:
@@ -373,6 +394,7 @@ def analyze_dataset(
         valid_cells += q_res.valid_respondents
         questions.append(q_res)
 
+    # Tüm veri setinin genel doluluk oranını hesapla
     completion_rate = (valid_cells / total_cells * 100.0) if total_cells > 0 else 0.0
 
     return DatasetAnalysisSummary(

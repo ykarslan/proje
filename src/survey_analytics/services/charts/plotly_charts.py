@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Anket analiz sonuçları için etkileşimli Plotly grafikleri (çubuk, donut, alan, histogram, ısı haritası) üretir.
+"""
+
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -11,18 +17,20 @@ def build_option_chart(
     metric: str = "count",
     stats_override: list[OptionStat] | None = None,
 ) -> go.Figure:
-    """Create a Plotly figure (bar, horizontal_bar, donut, area) from deterministic stats."""
+    """Deterministik seçenek istatistiklerinden Plotly grafiği (çubuk, yatay çubuk, donut, alan) üretir."""
     stats = stats_override if stats_override is not None else question.options
     if not stats:
         fig = go.Figure()
         fig.update_layout(title="Gösterilecek veri yok")
         return fig
 
+    # Grafik eksenleri ve metin etiketleri için verileri hazırla
     labels = [s.option for s in stats]
     values = [s.count if metric == "count" else round(s.percentage_valid, 1) for s in stats]
     y_title = "Oy / Adet" if metric == "count" else "Geçerli Yüzde (%)"
     text_labels = [str(v) if metric == "count" else f"%{v:.1f}" for v in values]
 
+    # Seçilen grafik türüne göre uygun Plotly figürünü oluştur
     if chart_type == "donut":
         fig = px.pie(
             names=labels,
@@ -78,6 +86,7 @@ def build_option_chart(
             yaxis_title=y_title,
         )
 
+    # Ortak kenar boşluğu, tema ve yükseklik ayarlarını uygula
     fig.update_layout(
         margin=dict(l=20, r=20, t=50, b=20),
         template="plotly_white",
@@ -87,7 +96,7 @@ def build_option_chart(
 
 
 def build_histogram_chart(question: QuestionAnalysisResult) -> go.Figure:
-    """Create a histogram for numeric questions."""
+    """Sayısal anket soruları için dağılım histogramı oluşturur."""
     if not question.numeric_values:
         fig = go.Figure()
         fig.update_layout(title="Sayısal veri yok")
@@ -110,7 +119,7 @@ def build_histogram_chart(question: QuestionAnalysisResult) -> go.Figure:
 
 
 def build_crosstab_heatmap(crosstab_df: pd.DataFrame, row_label: str, col_label: str) -> go.Figure:
-    """Create an interactive heatmap from a cross-tabulation DataFrame."""
+    """İki kolon arasındaki çapraz tablo DataFrame'inden etkileşimli ısı haritası üretir."""
     if crosstab_df.empty:
         fig = go.Figure()
         fig.update_layout(title="Çapraz dağılım için veri yok")

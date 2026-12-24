@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Survey Analytics Platform için çok sekmeli Streamlit web arayüzünü ve kullanıcı akışlarını yönetir.
+"""
+
 import os
 import sys
 from pathlib import Path
@@ -5,13 +11,13 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-# Ensure src/ is importable when running `streamlit run app.py` directly
+# `streamlit run app.py` doğrudan çalıştırıldığında src/ klasörünü import yoluna ekle
 ROOT_DIR = Path(__file__).resolve().parent
 SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-# Bridge Streamlit Cloud Secrets (st.secrets) into os.environ before loading Settings
+# Settings yüklenmeden önce Streamlit Cloud Secrets (st.secrets) değerlerini os.environ'a aktar
 try:
     for _secret_key in (
         "SUPABASE_URL",
@@ -61,6 +67,7 @@ st.set_page_config(
 
 
 def _init_state() -> None:
+    """Streamlit oturum durumundaki (session_state) varsayılan anahtarları başlatır."""
     defaults = {
         "raw_df": None,
         "dataset_name": None,
@@ -86,6 +93,7 @@ def _load_dataframe_into_session(
     inspect_meta=None,
     mappings: list[ColumnMappingItem] | None = None,
 ) -> None:
+    """Yüklenen veya üretilen anket DataFrame'ini ve kolon eşleştirmelerini oturum durumuna yazar."""
     st.session_state.raw_df = df
     st.session_state.dataset_name = dataset_name
     st.session_state.source_filename = source_filename
@@ -117,7 +125,7 @@ st.title("📊 Survey Analytics Platform")
 st.caption("CSV/Excel anket analizi • Sentetik veri üreteci • Etkileşimli grafikler • Supabase • Gemini AI")
 
 # =============================================================================
-# Sidebar: Credentials (optional override) & Dynamic Filters
+# Yan Menü: API/Supabase Anahtarları (isteğe bağlı geçersiz kılma) ve Dinamik Filtreler
 # =============================================================================
 with st.sidebar:
     st.header("⚙️ Bağlantılar & Ayarlar")
@@ -190,7 +198,7 @@ with st.sidebar:
 
 
 # =============================================================================
-# Main Tabs
+# Ana Uygulama Sekmeleri
 # =============================================================================
 tab_upload, tab_mapping, tab_dashboard, tab_raw, tab_ai, tab_supabase = st.tabs(
     [
@@ -204,7 +212,7 @@ tab_upload, tab_mapping, tab_dashboard, tab_raw, tab_ai, tab_supabase = st.tabs(
 )
 
 # -----------------------------------------------------------------------------
-# Tab 1: Upload, Sample Files, and Synthetic Survey Generator
+# Sekme 1: Dosya Yükleme, Örnek Veri Setleri ve Sentetik Anket Üreteci
 # -----------------------------------------------------------------------------
 with tab_upload:
     col_left, col_right = st.columns(2, gap="large")
@@ -325,7 +333,7 @@ with tab_upload:
                 )
 
 # -----------------------------------------------------------------------------
-# Tab 2: Column Mapping & Preview
+# Sekme 2: Kolon Eşleştirme ve İlk Satır Önizlemesi
 # -----------------------------------------------------------------------------
 with tab_mapping:
     if raw_df is None:
@@ -373,7 +381,7 @@ with tab_mapping:
         st.dataframe(raw_df.head(10), use_container_width=True)
 
 # -----------------------------------------------------------------------------
-# Tab 3: Dashboard & Charts
+# Sekme 3: Analiz Dashboard'u, Grafikler ve Rapor Dışa Aktarma
 # -----------------------------------------------------------------------------
 with tab_dashboard:
     if filtered_df is None or not mappings:
@@ -385,7 +393,7 @@ with tab_dashboard:
             dataset_name=st.session_state.dataset_name or "Anket",
         )
 
-        # KPI Row
+        # Üst KPI özet kartları
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Toplam Katılımcı (Filtreli)", summary.total_rows)
         k2.metric("Analiz Edilen Soru", summary.question_count)
@@ -395,7 +403,7 @@ with tab_dashboard:
         for warn in summary.data_quality_warnings:
             st.warning(warn)
 
-        # Export buttons
+        # CSV ve Excel dışa aktarma butonları
         exp_c1, exp_c2 = st.columns([1, 1])
         with exp_c1:
             st.download_button(
@@ -414,7 +422,7 @@ with tab_dashboard:
 
         st.divider()
 
-        # Question Cards
+        # Her soru için etkileşimli grafik ve sonuç tablosu kartları
         for q in summary.questions:
             with st.container(border=True):
                 head_l, head_r = st.columns([3, 2])
@@ -498,7 +506,7 @@ with tab_dashboard:
                         for txt in q.text_samples[:8]:
                             st.markdown(f"- *{txt}*")
 
-        # Crosstab Heatmap
+        # İki kategorik kolon arasında çapraz kırılım ısı haritası (Heatmap)
         cat_headers = [
             m.original_header
             for m in st.session_state.mappings
@@ -521,7 +529,7 @@ with tab_dashboard:
             st.dataframe(summary_to_flat_table(summary), use_container_width=True, hide_index=True)
 
 # -----------------------------------------------------------------------------
-# Tab 4: Raw Responses
+# Sekme 4: Ham Katılımcı Cevapları ve Arama
 # -----------------------------------------------------------------------------
 with tab_raw:
     if filtered_df is None:
@@ -543,7 +551,7 @@ with tab_raw:
         )
 
 # -----------------------------------------------------------------------------
-# Tab 5: Gemini AI Analyst
+# Sekme 5: Gemini AI Analist (Özet, Tema Analizi ve Soru-Cevap)
 # -----------------------------------------------------------------------------
 with tab_ai:
     if filtered_df is None or not mappings:
@@ -618,7 +626,7 @@ with tab_ai:
                     st.session_state.ai_history.append({"role": "assistant", "content": answer_text})
 
 # -----------------------------------------------------------------------------
-# Tab 6: Supabase Persistence
+# Sekme 6: Supabase Proje ve Veri Seti Kalıcılığı
 # -----------------------------------------------------------------------------
 with tab_supabase:
     st.subheader("🗄️ Supabase Proje & Veri Seti Yönetimi")

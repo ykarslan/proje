@@ -1,4 +1,4 @@
-# Database Schema Overview
+# Veritabanı Şeması Özeti
 
 Veri modeli esnek anket formatları için **normalize edilmiş** yapı kullanır (`supabase/migrations/0001_initial_schema.sql`).
 

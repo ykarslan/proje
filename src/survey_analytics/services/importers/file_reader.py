@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : CSV, TSV ve Excel anket dosyalarını okuyup kodlama/ayraç tespiti yapar ve kolon soru tiplerini önerir.
+"""
+
 import csv
 import io
 from typing import Any
@@ -6,15 +12,17 @@ import pandas as pd
 
 from survey_analytics.core.schemas import ColumnSuggestion, InspectResponse, QuestionType
 
+# CSV dosyalarında otomatik denenecek ayraç ve karakter kodlaması listeleri
 SUPPORTED_DELIMITERS = [",", ";", "\t", "|"]
 CANDIDATE_ENCODINGS = ["utf-8-sig", "utf-8", "cp1254", "latin-1"]
 
 
 def detect_csv_encoding_and_delimiter(raw_bytes: bytes) -> tuple[str, str]:
-    """Detect encoding and delimiter for CSV files, supporting Turkish charsets."""
+    """Türkçe karakter setlerini de destekleyerek CSV dosyasının kodlamasını ve ayracını tespit eder."""
     chosen_encoding = "utf-8"
     decoded_sample = ""
 
+    # İlk 8 KB örneği aday karakter kodlamalarıyla çözmeyi dene
     for enc in CANDIDATE_ENCODINGS:
         try:
             decoded_sample = raw_bytes[:8192].decode(enc)
@@ -27,6 +35,7 @@ def detect_csv_encoding_and_delimiter(raw_bytes: bytes) -> tuple[str, str]:
         decoded_sample = raw_bytes[:8192].decode("latin-1", errors="replace")
         chosen_encoding = "latin-1"
 
+    # Önce csv.Sniffer ile, başarısız olursa frekans sayımıyla ayraç belirle
     try:
         dialect = csv.Sniffer().sniff(decoded_sample, delimiters="".join(SUPPORTED_DELIMITERS))
         return chosen_encoding, dialect.delimiter
@@ -37,8 +46,9 @@ def detect_csv_encoding_and_delimiter(raw_bytes: bytes) -> tuple[str, str]:
 
 
 def _suggest_question_type(series: pd.Series, header: str) -> QuestionType:
-    """Heuristically suggest question type for a column."""
+    """Kolon başlığı ve hücre değerlerine bakarak sezgisel olarak soru tipini önerir."""
     lower_header = header.lower()
+    # Başlık anahtar kelimelerine göre kimlik, tarih ve demografik kolonları tanı
     if any(token in lower_header for token in ("id", "katilimci", "katılımcı", "respondent")):
         return QuestionType.IGNORED
     if any(token in lower_header for token in ("tarih", "date", "submitted", "timestamp")):
@@ -51,7 +61,7 @@ def _suggest_question_type(series: pd.Series, header: str) -> QuestionType:
     if non_null.empty:
         return QuestionType.OPEN_TEXT
 
-    # Try numeric conversion (supporting Turkish decimal comma)
+    # Türkçe ondalık virgülünü destekleyerek sayısal dönüşüm dene
     numeric_candidate = non_null.str.replace(",", ".", regex=False)
     numeric_series = pd.to_numeric(numeric_candidate, errors="coerce")
     if numeric_series.notna().all():
@@ -60,7 +70,7 @@ def _suggest_question_type(series: pd.Series, header: str) -> QuestionType:
             return QuestionType.LIKERT
         return QuestionType.NUMERIC
 
-    # Check if values look like delimited multi-choice
+    # Değerler ayraçla ayrılmış çoklu seçim yapısına benziyorsa MULTIPLE_CHOICE öner
     if non_null.str.contains(r";|,|\|", regex=True).mean() > 0.25 and non_null.nunique() > 3:
         return QuestionType.MULTIPLE_CHOICE
 
@@ -77,12 +87,13 @@ def inspect_survey_file(
     header_row: int = 0,
     preview_limit: int = 10,
 ) -> tuple[pd.DataFrame, InspectResponse]:
-    """Read CSV or XLSX bytes into a cleaned DataFrame and build inspection metadata."""
+    """CSV veya Excel baytlarını temizlenmiş DataFrame'e okur ve inceleme meta verilerini döndürür."""
     lower_name = filename.lower()
     sheet_names: list[str] = []
     detected_delimiter: str | None = None
     detected_encoding: str | None = None
 
+    # Dosya uzantısına göre CSV/TSV veya Excel okuyucusunu çalıştır
     if lower_name.endswith(".csv") or lower_name.endswith(".tsv"):
         file_type = "tsv" if lower_name.endswith(".tsv") else "csv"
         detected_encoding, detected_delimiter = detect_csv_encoding_and_delimiter(raw_bytes)
@@ -105,11 +116,12 @@ def inspect_survey_file(
     else:
         raise ValueError(f"Desteklenmeyen dosya formatı: {filename}")
 
-    # Drop completely empty rows
+    # Tamamen boş satırları temizle
     df = df.dropna(how="all").reset_index(drop=True)
-    # Normalize column headers while preserving readable names
+    # Okunabilir adları koruyarak kolon başlıklarındaki kenar boşluklarını temizle
     df.columns = [str(col).strip() for col in df.columns]
 
+    # Her kolon için doluluk, benzersiz değer sayısı ve tip önerisi bilgilerini üret
     columns: list[ColumnSuggestion] = []
     for idx, col in enumerate(df.columns):
         series = df[col]

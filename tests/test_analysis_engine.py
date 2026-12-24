@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Deterministik analiz motorunun sayım, yüzde, sıralama, Likert, açık uçlu, filtre ve çapraz tablo işlevlerini test eder.
+"""
+
 import pandas as pd
 
 from survey_analytics.core.schemas import ColumnMappingItem, QuestionType
@@ -13,6 +19,7 @@ from survey_analytics.services.analysis.engine import (
 
 
 def test_single_choice_counts_ties_and_missing():
+    """Tek seçimli soruda oy sayımı, eşitlik sıralaması (1, 1, 3), geçerli yüzde ve boş yanıt hesabını doğrular."""
     values = ["Python", "Python", "JS", "JS", "Go", None, "  "]
     res = analyze_single_choice("q1", "Favorite language", values)
 
@@ -20,6 +27,7 @@ def test_single_choice_counts_ties_and_missing():
     assert res.valid_respondents == 5
     assert res.missing_count == 2
 
+    # JS ve Python 2'şer oyla 1. sırayı paylaşmalı, Go ise 3. sırada olmalı
     by_opt = {o.option: o for o in res.options}
     assert by_opt["JS"].count == 2
     assert by_opt["JS"].rank == 1
@@ -31,6 +39,7 @@ def test_single_choice_counts_ties_and_missing():
 
 
 def test_multiple_choice_exceeds_100_percent_and_deduplicates():
+    """Çoklu seçimde aynı katılımcıdaki tekrarların tekilleştirilmesini ve yüzdelerin %100'ü aşabilmesini doğrular."""
     values = ["Excel, Python", "Excel, PowerBI, Excel", None, "Python"]
     res = analyze_multiple_choice("q2", "Tools", values, delimiter=",")
 
@@ -38,6 +47,7 @@ def test_multiple_choice_exceeds_100_percent_and_deduplicates():
     assert res.valid_respondents == 3
     assert res.missing_count == 1
 
+    # Katılımcı bazlı yüzdelerin toplamı birden fazla seçim yapıldığı için %100'ü aşmalıdır
     by_opt = {o.option: o for o in res.options}
     assert by_opt["Excel"].count == 2
     assert by_opt["Python"].count == 2
@@ -46,6 +56,7 @@ def test_multiple_choice_exceeds_100_percent_and_deduplicates():
 
 
 def test_likert_numeric_summary_and_turkish_decimal():
+    """Likert sorusunda Türkçe ondalık virgülünün ayrıştırılmasını, ortalama ve Top-2/Bottom-2 oranlarını doğrular."""
     values = ["5", "4,0", "5", "2", None]
     res = analyze_numeric("q3", "Memnuniyet", values, question_type=QuestionType.LIKERT)
 
@@ -58,6 +69,7 @@ def test_likert_numeric_summary_and_turkish_decimal():
 
 
 def test_open_text_and_filters_and_crosstab():
+    """DataFrame filtreleme, çapraz tablo, açık uçlu kelime sıklığı ve toplu veri seti analizini doğrular."""
     df = pd.DataFrame(
         {
             "sehir": ["İstanbul", "Ankara", "İstanbul", "İzmir"],
@@ -66,16 +78,20 @@ def test_open_text_and_filters_and_crosstab():
         }
     )
 
+    # Kategorik filtrelemenin yalnızca İstanbul satırlarını döndürdüğünü kontrol et
     filtered = apply_dataframe_filters(df, {"sehir": ["İstanbul"]}, combine_mode="AND")
     assert len(filtered) == 2
 
+    # Şehir × Dil çapraz tablosunda beklenen kesişim sayısını doğrula
     ct = build_crosstab(df, "sehir", "dil")
     assert int(ct.loc["İstanbul", "Python"]) == 1
 
+    # Açık uçlu metinlerde stopword hariç kelime sıklığını doğrula
     text_res = analyze_open_text("q4", "Yorum", df["yorum"].tolist())
     assert text_res.valid_respondents == 3
     assert any(w.option == "hızlı" and w.count == 2 for w in text_res.word_frequencies)
 
+    # Filtrelenmiş veri seti üzerinde toplu analiz özetini doğrula
     mappings = [
         ColumnMappingItem(column_key="c1", original_header="sehir", question_text="Şehir", question_type=QuestionType.DEMOGRAPHIC, position=0),
         ColumnMappingItem(column_key="c2", original_header="dil", question_text="Dil", question_type=QuestionType.SINGLE_CHOICE, position=1),

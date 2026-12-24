@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Anket verisi, kolon eşleştirme ve deterministik analiz çıktıları için Pydantic veri modellerini tanımlar.
+"""
+
 from enum import Enum
 from typing import Any
 
@@ -5,6 +11,8 @@ from pydantic import BaseModel, Field
 
 
 class QuestionType(str, Enum):
+    """Desteklenen anket soru ve kolon tiplerini tanımlar."""
+
     SINGLE_CHOICE = "single_choice"
     MULTIPLE_CHOICE = "multiple_choice"
     LIKERT = "likert"
@@ -16,6 +24,8 @@ class QuestionType(str, Enum):
 
 
 class ColumnMappingItem(BaseModel):
+    """Bir dosyanın ham kolonunun anket sorusuna eşleştirilmiş tanımı."""
+
     column_key: str
     original_header: str
     question_text: str
@@ -25,6 +35,8 @@ class ColumnMappingItem(BaseModel):
 
 
 class ColumnSuggestion(BaseModel):
+    """Dosya incelemesi sırasında bir kolon için üretilen otomatik tip önerisi ve özet bilgiler."""
+
     column_key: str
     original_header: str
     suggested_type: QuestionType
@@ -35,6 +47,8 @@ class ColumnSuggestion(BaseModel):
 
 
 class InspectResponse(BaseModel):
+    """Yüklenen anket dosyasının yapısal inceleme ve önizleme sonucunu tutar."""
+
     filename: str
     file_type: str
     sheet_names: list[str] = Field(default_factory=list)
@@ -49,6 +63,8 @@ class InspectResponse(BaseModel):
 
 
 class OptionStat(BaseModel):
+    """Tek bir seçenek için oy sayısı, geçerli/toplam yüzde ve sıralama bilgisini tutar."""
+
     option: str
     count: int
     percentage_valid: float
@@ -57,6 +73,8 @@ class OptionStat(BaseModel):
 
 
 class NumericSummary(BaseModel):
+    """Sayısal veya Likert tipi sorular için temel tanımlayıcı istatistikleri tutar."""
+
     count: int
     missing_count: int
     mean: float | None = None
@@ -71,6 +89,8 @@ class NumericSummary(BaseModel):
 
 
 class QuestionAnalysisResult(BaseModel):
+    """Tek bir anket sorusunun tüm deterministik analiz çıktısını tutar."""
+
     column_key: str
     question_text: str
     question_type: QuestionType
@@ -87,6 +107,8 @@ class QuestionAnalysisResult(BaseModel):
 
 
 class DatasetAnalysisSummary(BaseModel):
+    """Tüm veri seti için genel KPI'ları, veri kalitesi uyarılarını ve soru analizlerini tutar."""
+
     dataset_name: str
     total_rows: int
     question_count: int

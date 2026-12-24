@@ -1,3 +1,9 @@
+"""
+Ad Soyad : Yusuf Kağan Arslan
+Numara   : 20253004018
+Açıklama : Deterministik anket analiz sonuçlarını Gemini API kullanarak özetler ve doğal dilde soruları yanıtlar.
+"""
+
 import json
 import os
 from typing import Any
@@ -9,7 +15,7 @@ from survey_analytics.core.schemas import DatasetAnalysisSummary
 
 
 def _build_safe_ai_payload(summary: DatasetAnalysisSummary) -> dict[str, Any]:
-    """Strip raw identifiers and pass only deterministic aggregates and anonymized samples."""
+    """Ham tanımlayıcıları dışarıda bırakarak yalnızca hesaplanmış özetleri ve anonim örnekleri hazırlar."""
     questions_payload = []
     for q in summary.questions:
         item: dict[str, Any] = {
@@ -19,6 +25,7 @@ def _build_safe_ai_payload(summary: DatasetAnalysisSummary) -> dict[str, Any]:
             "gecerli_yanit": q.valid_respondents,
             "bos_yanit": q.missing_count,
         }
+        # Soru tipine göre mevcut özet alanlarını güvenli yük içine ekle
         if q.options:
             item["secenekler"] = [
                 {
@@ -60,7 +67,8 @@ def ask_gemini_about_survey(
     api_key: str | None = None,
     model_name: str | None = None,
 ) -> dict[str, str]:
-    """Call Gemini on deterministic survey aggregates without giving direct DB access."""
+    """Doğrudan veritabanı erişimi vermeden deterministik anket özetlerini Gemini ile yorumlar."""
+    # Çalışma zamanı anahtarı, ortam değişkeni ve ayar dosyası sırasıyla çözülür
     resolved_key = (api_key or os.getenv("GEMINI_API_KEY") or settings.gemini_api_key).strip()
     if not resolved_key:
         raise RuntimeError("GEMINI_API_KEY tanımlı değil. Lütfen .env veya yan menüden anahtarınızı girin.")
@@ -70,6 +78,7 @@ def ask_gemini_about_survey(
     ).strip() or "gemini-3.5-flash-lite"
     safe_payload = _build_safe_ai_payload(summary)
 
+    # Seçilen analiz moduna göre görev istemini belirle
     if mode == "themes":
         task_prompt = (
             "Verideki açık uçlu yanıtları ve kelime sıklıklarını incele. "
@@ -88,6 +97,7 @@ def ask_gemini_about_survey(
             "başlıkları altında net bir rapor hazırla."
         )
 
+    # Modelin sayı uydurmasını önleyen sistem talimatı
     system_instruction = (
         "Sen uzman bir anket veri analistisin. Yalnızca sana verilen JSON içindeki kesin "
         "hesaplanmış sayılara, sıralamalara ve yüzdelere dayanarak yanıt ver. "
@@ -96,6 +106,7 @@ def ask_gemini_about_survey(
         "Korelasyonu nedensellik gibi sunma. Yetersiz örneklem veya sorunun cevabı JSON'da yoksa bunu dürüstçe söyle."
     )
 
+    # Gemini istemcisini başlatıp yanıt üret
     client = genai.Client(api_key=resolved_key)
     response = client.models.generate_content(
         model=resolved_model,

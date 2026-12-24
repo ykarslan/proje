@@ -1,4 +1,4 @@
-# Product Specification — Survey Analytics Platform
+# Ürün Özellikleri — Survey Analytics Platform
 
 Bu doküman projenin ürün ve teknik yol haritasını özetler.
 
